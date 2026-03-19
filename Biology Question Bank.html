@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chemistry Exam - Practice Mode</title>
+    <style>
+        :root { --primary: #1a73e8; --bg: #f8f9fa; --text: #202124; --success: #1e8e3e; --error: #d93025; --gray: #5f6368; }
+        body { font-family: 'Segoe UI', sans-serif; background: var(--bg); margin: 0; display: flex; flex-direction: column; height: 100vh; }
+        header { background: #fff; padding: 10px 25px; border-bottom: 1px solid #dadce0; display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 100; }
+        main { display: flex; flex: 1; overflow: hidden; }
+        #question-area { flex: 3; padding: 30px; overflow-y: auto; background: white; margin: 15px; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+        #sidebar { flex: 1.2; background: #fff; border-left: 1px solid #dadce0; padding: 20px; overflow-y: auto; }
+        .question-block { display: none; }
+        .question-block.active { display: block; }
+        .option { display: block; padding: 12px; margin: 8px 0; border: 1px solid #dadce0; border-radius: 6px; cursor: pointer; transition: 0.2s; }
+        .option.correct { background: #e6f4ea; border-color: var(--success); color: var(--success); pointer-events: none; }
+        .option.wrong { background: #fce8e6; border-color: var(--error); color: var(--error); pointer-events: none; }
+        .option.disabled { pointer-events: none; opacity: 0.7; }
+        .feedback-msg { margin-top: 15px; padding: 10px; border-radius: 4px; font-weight: bold; display: none; }
+        .q-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+        .q-circle { width: 35px; height: 35px; border: 1px solid #ccc; display: flex; align-items: center; justify-content: center; border-radius: 4px; cursor: pointer; font-size: 0.8rem; }
+        .q-circle.answered { background: var(--primary); color: white; border-color: var(--primary); }
+        .nav-btns { margin-top: 30px; display: flex; gap: 10px; }
+        .btn-ui { padding: 10px 25px; border-radius: 4px; border: none; cursor: pointer; font-weight: bold; color: white; transition: 0.3s; }
+        .btn-ui:hover { opacity: 0.8; }
+        #result-screen { display: none; text-align: center; padding: 50px; background: white; margin: 50px auto; border-radius: 12px; max-width: 600px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); }
+    </style>
+</head>
+<body>
+
+<header>
+    <div><strong>Chemistry Simulator: Practice Mode</strong></div>
+    <button class="btn-ui" style="background:var(--error)" onclick="finishExam()">SUBMIT EXAM</button>
+</header>
+
+<main id="exam-main">
+    <section id="question-area">
+        <div id="questions-container"></div>
+        <div class="nav-btns">
+            <button class="btn-ui" style="background:var(--gray)" onclick="changeQuestion(-1)">PREVIOUS</button>
+            <button class="btn-ui" style="background:var(--primary)" onclick="changeQuestion(1)">NEXT</button>
+        </div>
+    </section>
+
+    <aside id="sidebar">
+        <h4>Question Map</h4>
+        <div class="q-grid" id="palette"></div>
+    </aside>
+</main>
+
+<div id="result-screen"></div>
+
+<script>
+    const questions = [
+        { q: "The functional unit of the kidney is:", a: ["Neuron", "Nephron", "Alveoli", "Glomerulus"], c: 1 },
+        { q: "Vitamin C deficiency causes which disease?", a: ["Rickets", "Scurvy", "Beriberi", "Pellagra"], c: 1 },
+        { q: "Which cell organelle is known as the 'powerhouse of the cell'?", a: ["Nucleus", "Mitochondria", "Ribosome", "Golgi body"], c: 1 },
+        { q: "What is the largest gland in the human body?", a: ["Pancreas", "Liver", "Thyroid", "Pituitary"], c: 1 },
+        { q: "Insulin is secreted by which organ?", a: ["Thyroid", "Pancreas", "Liver", "Pituitary"], c: 1 },
+        { q: "Which component of blood is responsible for clotting?", a: ["RBC", "WBC", "Platelets", "Plasma"], c: 2 },
+        { q: "Deficiency of iodine causes which condition?", a: ["Goitre", "Diabetes", "Rickets", "Scurvy"], c: 0 },
+        { q: "Which organ is responsible for purifying the blood?", a: ["Heart", "Kidney", "Liver", "Lungs"], c: 1 },
+        { q: "The study of fungi is known as:", a: ["Botany", "Mycology", "Zoology", "Entomology"], c: 1 },
+        { q: "Which vitamin is primarily obtained from sunlight?", a: ["Vitamin A", "Vitamin B", "Vitamin C", "Vitamin D"], c: 3 },
+        { q: "What is the normal pH of human blood?", a: ["6.5", "7.4", "8.5", "9.0"], c: 1 },
+        { q: "Bile is produced by which organ?", a: ["Liver", "Pancreas", "Gall bladder", "Stomach"], c: 0 },
+        { q: "Which is the smallest bone in the human body?", a: ["Femur", "Stapes", "Radius", "Ulna"], c: 1 },
+        { q: "In which cell organelle does photosynthesis occur?", a: ["Chloroplast", "Mitochondria", "Nucleus", "Cytoplasm"], c: 0 },
+        { q: "What is the green pigment in plants called?", a: ["Chlorophyll", "Hemoglobin", "Keratin", "Melanin"], c: 0 },
+        { q: "Tuberculosis is caused by which type of pathogen?", a: ["Virus", "Bacteria", "Protozoa", "Fungus"], c: 1 },
+        { q: "Malaria is caused by which type of organism?", a: ["Virus", "Bacteria", "Protozoa", "Fungus"], c: 2 },
+        { q: "What is the longest bone in the human body?", a: ["Femur", "Tibia", "Fibula", "Radius"], c: 0 },
+        { q: "What primary substance do Red Blood Cells (RBCs) carry?", a: ["Oxygen", "Hormones", "Enzymes", "Nutrients"], c: 0 },
+        { q: "Which part of the brain controls the balance of the body?", a: ["Cerebrum", "Cerebellum", "Medulla", "Hypothalamus"], c: 1 },
+        { q: "Who is considered the Father of Genetics?", a: ["Darwin", "Mendel", "Lamarck", "Pasteur"], c: 1 },
+        { q: "What does the acronym DNA stand for?", a: ["Deoxyribonucleic Acid", "Dynamic Nucleic Acid", "Double Nitrogen Acid", "Deoxy Nitrogen Acid"], c: 0 },
+        { q: "What are the breathing pores found on the surface of plants?", a: ["Stomata", "Lenticels", "Roots", "Nodes"], c: 0 },
+        { q: "Which blood group is known as the universal donor?", a: ["A", "B", "AB", "O"], c: 3 },
+        { q: "Which blood group is known as the universal recipient?", a: ["A", "B", "AB", "O"], c: 2 },
+        { q: "AIDS is caused by which type of pathogen?", a: ["Virus", "Bacteria", "Fungus", "Protozoa"], c: 0 },
+        { q: "The study of birds is called:", a: ["Ornithology", "Entomology", "Ichthyology", "Herpetology"], c: 0 },
+        { q: "The study of insects is called:", a: ["Entomology", "Zoology", "Botany", "Mycology"], c: 0 },
+        { q: "Deficiency of Vitamin A leads to:", a: ["Night blindness", "Scurvy", "Rickets", "Goitre"], c: 0 },
+        { q: "Deficiency of Vitamin D leads to:", a: ["Pellagra", "Rickets", "Scurvy", "Goitre"], c: 1 },
+        { q: "Deficiency of Vitamin B1 leads to:", a: ["Beriberi", "Pellagra", "Scurvy", "Anaemia"], c: 0 },
+        { q: "Deficiency of Vitamin B3 leads to:", a: ["Pellagra", "Scurvy", "Goitre", "Rickets"], c: 0 },
+        { q: "Deficiency of iron in the diet causes:", a: ["Diabetes", "Anaemia", "Goitre", "Scurvy"], c: 1 },
+        { q: "How many chambers are there in a human heart?", a: ["2", "3", "4", "5"], c: 2 },
+        { q: "What is the normal temperature of the human body in Celsius?", a: ["36°C", "37°C", "38°C", "39°C"], c: 1 },
+        { q: "How many bones are in an adult human body?", a: ["200", "206", "210", "212"], c: 1 },
+        { q: "What is the typical number of teeth in an adult human?", a: ["28", "30", "32", "34"], c: 2 },
+        { q: "What is the largest organ in the human body?", a: ["Brain", "Skin", "Liver", "Heart"], c: 1 },
+        { q: "The study of fish is called:", a: ["Ichthyology", "Ornithology", "Herpetology", "Entomology"], c: 0 },
+        { q: "The study of reptiles is called:", a: ["Herpetology", "Zoology", "Entomology", "Botany"], c: 0 },
+        { q: "What is the average weight of a human brain?", a: ["1.2 kg", "1.4 kg", "1.8 kg", "2 kg"], c: 1 },
+        { q: "What is the largest artery in the human body?", a: ["Aorta", "Vena cava", "Pulmonary artery", "Carotid artery"], c: 0 },
+        { q: "What is the largest vein in the human body?", a: ["Aorta", "Vena cava", "Pulmonary vein", "Jugular vein"], c: 1 },
+        { q: "Which gas do plants absorb during photosynthesis?", a: ["Oxygen", "Carbon dioxide", "Nitrogen", "Hydrogen"], c: 1 },
+        { q: "Which gas is released by plants during photosynthesis?", a: ["Oxygen", "Carbon dioxide", "Nitrogen", "Hydrogen"], c: 0 },
+        { q: "What is the largest part of the human brain?", a: ["Cerebrum", "Cerebellum", "Medulla", "Hypothalamus"], c: 0 },
+        { q: "Where does the digestion of protein begin in the human body?", a: ["Mouth", "Stomach", "Small intestine", "Large intestine"], c: 1 },
+        { q: "Where does the digestion of starch begin?", a: ["Mouth", "Stomach", "Liver", "Pancreas"], c: 0 },
+        { q: "Which blood cells are primarily responsible for fighting infection?", a: ["RBC", "WBC", "Platelets", "Plasma"], c: 1 },
+        { q: "Which pigment is present in Red Blood Cells?", a: ["Chlorophyll", "Hemoglobin", "Keratin", "Melanin"], c: 1 },
+        { q: "What is the main site of photosynthesis in most plants?", a: ["Root", "Stem", "Leaf", "Flower"], c: 2 },
+        { q: "The study of bacteria is called:", a: ["Bacteriology", "Mycology", "Zoology", "Botany"], c: 0 },
+        { q: "What is the primary function of Vitamin K?", a: ["Vision", "Blood clotting", "Growth", "Digestion"], c: 1 },
+        { q: "What is the largest cell in the human body?", a: ["Nerve cell", "Egg cell", "RBC", "Muscle cell"], c: 1 },
+        { q: "What is the smallest cell in the human body?", a: ["RBC", "Sperm", "WBC", "Neuron"], c: 1 },
+        { q: "Which organ stores bile?", a: ["Liver", "Gall bladder", "Pancreas", "Kidney"], c: 1 },
+        { q: "Which gland is known as the 'master gland' of the endocrine system?", a: ["Thyroid", "Pituitary", "Pancreas", "Adrenal"], c: 1 },
+        { q: "Which mineral is a key component of hemoglobin?", a: ["Calcium", "Iron", "Sodium", "Iodine"], c: 1 },
+        { q: "What is the basic unit of heredity?", a: ["Gene", "DNA", "Chromosome", "Cell"], c: 0 },
+        { q: "How many chromosomes do humans typically have?", a: ["44", "45", "46", "48"], c: 2 },
+        { q: "Which part of the plant is responsible for absorbing water?", a: ["Root", "Stem", "Leaf", "Flower"], c: 0 },
+        { q: "Which vitamin is essential for healthy vision?", a: ["Vitamin A", "Vitamin B", "Vitamin C", "Vitamin D"], c: 0 },
+        { q: "Which hormone is responsible for regulating sugar levels in the blood?", a: ["Insulin", "Thyroxine", "Adrenaline", "Estrogen"], c: 0 },
+        { q: "Which organ is responsible for pumping blood throughout the body?", a: ["Brain", "Heart", "Kidney", "Liver"], c: 1 },
+        { q: "Which organ is primary for human respiration?", a: ["Heart", "Kidney", "Lungs", "Liver"], c: 2 },
+        { q: "Which of these is a mosquito-borne disease?", a: ["Malaria", "Cholera", "TB", "Typhoid"], c: 0 },
+        { q: "Which gas is required for human respiration?", a: ["Oxygen", "Nitrogen", "Carbon dioxide", "Hydrogen"], c: 0 },
+        { q: "Which blood vessel carries blood away from the heart?", a: ["Vein", "Artery", "Capillary", "Venule"], c: 1 },
+        { q: "Which blood vessel carries blood toward the heart?", a: ["Artery", "Vein", "Capillary", "Aorta"], c: 1 },
+        { q: "The study of animals is called:", a: ["Zoology", "Botany", "Mycology", "Entomology"], c: 0 },
+        { q: "Which part of the plant is the primary site for making food?", a: ["Root", "Stem", "Leaf", "Flower"], c: 2 },
+        { q: "Tuberculosis is classified as what type of disease?", a: ["Bacterial", "Viral", "Protozoan", "Fungal"], c: 0 },
+        { q: "Dengue is caused by which type of pathogen?", a: ["Virus", "Bacteria", "Protozoa", "Fungus"], c: 0 },
+        { q: "Which organ removes metabolic waste from the blood?", a: ["Kidney", "Liver", "Heart", "Lungs"], c: 0 },
+        { q: "Which system is responsible for secreting hormones?", a: ["Digestive", "Endocrine", "Nervous", "Respiratory"], c: 1 },
+        { q: "Which part of the eye regulates the amount of light entering?", a: ["Pupil", "Retina", "Lens", "Cornea"], c: 0 },
+        { q: "Which organ is used for storing urine?", a: ["Kidney", "Bladder", "Liver", "Ureter"], c: 1 },
+        { q: "Which nutrient is the primary source of energy for the body?", a: ["Carbohydrate", "Vitamin", "Mineral", "Water"], c: 0 },
+        { q: "Which nutrient is essential for body-building and repair?", a: ["Protein", "Fat", "Carbohydrate", "Vitamin"], c: 0 },
+        { q: "Which vitamin helps in the process of wound healing?", a: ["Vitamin C", "Vitamin A", "Vitamin D", "Vitamin B"], c: 0 },
+        { q: "Malaria is caused by which specific parasite?", a: ["Plasmodium", "Amoeba", "Bacteria", "Virus"], c: 0 },
+        { q: "Which plant tissue is responsible for conducting water?", a: ["Xylem", "Phloem", "Cortex", "Pith"], c: 0 },
+        { q: "Which plant tissue is responsible for conducting food?", a: ["Phloem", "Xylem", "Cambium", "Epidermis"], c: 0 },
+        { q: "Which connective tissue connects muscle to bone?", a: ["Ligament", "Tendon", "Cartilage", "Blood"], c: 1 },
+        { q: "Where is the hormone adrenaline secreted from?", a: ["Adrenal gland", "Thyroid", "Pituitary", "Pancreas"], c: 0 },
+        { q: "Which organ is responsible for detoxifying chemicals in the body?", a: ["Liver", "Kidney", "Heart", "Brain"], c: 0 },
+        { q: "What is considered the control center of the cell?", a: ["Nucleus", "Ribosome", "Cytoplasm", "Golgi body"], c: 0 },
+        { q: "Deficiency of Vitamin B12 can lead to:", a: ["Anaemia", "Rickets", "Scurvy", "Goitre"], c: 0 },
+        { q: "Which vessel carries oxygenated blood from the lungs to the heart?", a: ["Pulmonary vein", "Pulmonary artery", "Aorta", "Vena cava"], c: 0 },
+        { q: "Which vessel carries blood from the heart to the lungs?", a: ["Pulmonary artery", "Pulmonary vein", "Aorta", "Vena cava"], c: 0 },
+        { q: "Which of the following is a water-borne disease?", a: ["Cholera", "Malaria", "Dengue", "TB"], c: 0 },
+        { q: "Which enzyme is responsible for digesting starch?", a: ["Amylase", "Lipase", "Pepsin", "Trypsin"], c: 0 },
+        { q: "Which organ filters and removes old or damaged blood cells?", a: ["Spleen", "Kidney", "Liver", "Heart"], c: 0 },
+        { q: "Where does image formation occur in the eye?", a: ["Retina", "Lens", "Cornea", "Iris"], c: 0 },
+        { q: "Which gland regulates the body's metabolism?", a: ["Thyroid", "Pituitary", "Pancreas", "Adrenal"], c: 0 },
+        { q: "Where are Red Blood Cells (RBCs) produced?", a: ["Bone marrow", "Liver", "Kidney", "Heart"], c: 0 },
+        { q: "Which system is responsible for waste removal from the body?", a: ["Excretory system", "Respiratory system", "Digestive system", "Nervous system"], c: 0 },
+        { q: "Which organ is used to store glycogen?", a: ["Liver", "Heart", "Kidney", "Brain"], c: 0 },
+        { q: "Which part of the brain controls involuntary actions like breathing?", a: ["Medulla oblongata", "Cerebellum", "Cerebrum", "Hypothalamus"], c: 0 },
+        { q: "A segment of DNA that codes for a specific protein is a:", a: ["Chromosome", "Gene", "Allele", "Nucleotide"], c: 1 }
+    ];
+    let currentIdx = 0;
+    let shuffledData = [];
+    let stats = { correct: 0, wrong: 0 };
+
+    function shuffle(array) {
+        for (let i = array.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [array[i], array[j]] = [array[j], array[i]];
+        }
+        return array;
+    }
+
+    function init() {
+        if (questions.length === 0) {
+            alert('No questions available. Please add questions to start the exam.');
+            return;
+        }
+
+        stats = { correct: 0, wrong: 0 };
+        currentIdx = 0;
+        document.getElementById('exam-main').style.display = 'flex';
+        document.getElementById('result-screen').style.display = 'none';
+
+        shuffledData = shuffle([...questions]);
+
+        const container = document.getElementById('questions-container');
+        const palette = document.getElementById('palette');
+        container.innerHTML = "";
+        palette.innerHTML = "";
+
+        shuffledData.forEach((item, i) => {
+            const correctVal = item.a[item.c]; // Fetch correct answer text
+            const shuffledOptions = shuffle([...item.a]);
+
+            const block = document.createElement('div');
+            block.className = `question-block ${i === 0 ? 'active' : ''}`;
+            block.id = `q-block-${i}`;
+            block.innerHTML = `<h3>Question ${i + 1}</h3><p>${item.q}</p>`;
+
+            const optionsWrapper = document.createElement('div');
+            shuffledOptions.forEach((opt) => {
+                const btn = document.createElement('div');
+                btn.className = 'option';
+                btn.innerText = opt;
+                btn.setAttribute('aria-label', `Option: ${opt}`);
+                btn.onclick = () => handleAnswer(i, opt, correctVal, btn, optionsWrapper);
+                optionsWrapper.appendChild(btn);
+            });
+            block.appendChild(optionsWrapper);
+
+            const feedback = document.createElement('div');
+            feedback.className = 'feedback-msg';
+            feedback.id = `feedback-${i}`;
+            block.appendChild(feedback);
+
+            container.appendChild(block);
+
+            const dot = document.createElement('div');
+            dot.className = 'q-circle';
+            dot.id = `palette-${i}`;
+            dot.innerText = i + 1;
+            dot.setAttribute('aria-label', `Question ${i + 1}`);
+            dot.onclick = () => jumpTo(i);
+            palette.appendChild(dot);
+        });
+    }
+
+    function handleAnswer(qIdx, selected, correct, btn, wrapper) {
+        const feedback = document.getElementById(`feedback-${qIdx}`);
+        const allOptions = wrapper.querySelectorAll('.option');
+        allOptions.forEach(opt => opt.classList.add('disabled'));
+
+        if (selected === correct) {
+            btn.classList.add('correct');
+            stats.correct++;
+            feedback.innerHTML = `<span style="color:var(--success)">✔ Correct!</span>`;
+        } else {
+            btn.classList.add('wrong');
+            stats.wrong++;
+            feedback.innerHTML = `<span style="color:var(--error)">✘ Incorrect. The correct answer is: ${correct}</span>`;
+            allOptions.forEach(opt => {
+                if (opt.innerText === correct) opt.classList.add('correct');
+            });
+        }
+        feedback.style.display = 'block';
+        document.getElementById(`palette-${qIdx}`).classList.add('answered');
+    }
+
+    function finishExam() {
+        document.getElementById('exam-main').style.display = 'none';
+        const resultScreen = document.getElementById('result-screen');
+        resultScreen.style.display = 'block';
+
+        const total = shuffledData.length;
+        const attempted = stats.correct + stats.wrong;
+        const skipped = total - attempted;
+
+        resultScreen.innerHTML = `
+            <h1 style="color:var(--primary)">Exam Summary</h1>
+            <div style="text-align:left; background:#f1f3f4; padding:20px; border-radius:8px; margin:20px 0; font-size:1.1rem;">
+                <p>Total Questions: <b>${total}</b></p>
+                <p style="color:var(--success)">Total Correct: <b>${stats.correct}</b></p>
+                <p style="color:var(--error)">Total Wrong: <b>${stats.wrong}</b></p>
+                <p style="color:var(--gray)">Skipped: <b>${skipped}</b></p>
+                <hr>
+                <h2 style="text-align:center">Score: ${((stats.correct / total) * 100).toFixed(2)}%</h2>
+            </div>
+            <button class="btn-ui" style="background:var(--primary); padding:15px 40px; font-size:1rem;" onclick="init()">RESTART EXAM</button>
+        `;
+    }
+
+    function jumpTo(i) {
+        document.querySelector('.question-block.active').classList.remove('active');
+        document.getElementById(`q-block-${i}`).classList.add('active');
+        currentIdx = i;
+    }
+
+    function changeQuestion(dir) {
+        let newIdx = currentIdx + dir;
+        if (newIdx >= 0 && newIdx < shuffledData.length) jumpTo(newIdx);
+    }
+
+    window.onload = init;
+</script>
+
+</body>
+</html>
