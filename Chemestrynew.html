@@ -1,0 +1,589 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chemistry Exam - Practice Mode</title>
+    <style>
+        :root { --primary: #1a73e8; --bg: #f8f9fa; --text: #202124; --success: #1e8e3e; --error: #d93025; --gray: #5f6368; }
+        body { font-family: 'Segoe UI', sans-serif; background: var(--bg); margin: 0; display: flex; flex-direction: column; height: 100vh; }
+        header { background: #fff; padding: 10px 25px; border-bottom: 1px solid #dadce0; display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 100; }
+        main { display: flex; flex: 1; overflow: hidden; }
+        #question-area { flex: 3; padding: 30px; overflow-y: auto; background: white; margin: 15px; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+        #sidebar { flex: 1.2; background: #fff; border-left: 1px solid #dadce0; padding: 20px; overflow-y: auto; }
+        .question-block { display: none; }
+        .question-block.active { display: block; }
+        .option { display: block; padding: 12px; margin: 8px 0; border: 1px solid #dadce0; border-radius: 6px; cursor: pointer; transition: 0.2s; }
+        .option.correct { background: #e6f4ea; border-color: var(--success); color: var(--success); pointer-events: none; }
+        .option.wrong { background: #fce8e6; border-color: var(--error); color: var(--error); pointer-events: none; }
+        .option.disabled { pointer-events: none; opacity: 0.7; }
+        .feedback-msg { margin-top: 15px; padding: 10px; border-radius: 4px; font-weight: bold; display: none; }
+        .q-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+        .q-circle { width: 35px; height: 35px; border: 1px solid #ccc; display: flex; align-items: center; justify-content: center; border-radius: 4px; cursor: pointer; font-size: 0.8rem; }
+        .q-circle.answered { background: var(--primary); color: white; border-color: var(--primary); }
+        .nav-btns { margin-top: 30px; display: flex; gap: 10px; }
+        .btn-ui { padding: 10px 25px; border-radius: 4px; border: none; cursor: pointer; font-weight: bold; color: white; transition: 0.3s; }
+        .btn-ui:hover { opacity: 0.8; }
+        #result-screen { display: none; text-align: center; padding: 50px; background: white; margin: 50px auto; border-radius: 12px; max-width: 600px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); }
+    </style>
+</head>
+<body>
+
+<header>
+    <div><strong>Chemistry Simulator: Practice Mode</strong></div>
+    <button class="btn-ui" style="background:var(--error)" onclick="finishExam()">SUBMIT EXAM</button>
+</header>
+
+<main id="exam-main">
+    <section id="question-area">
+        <div id="questions-container"></div>
+        <div class="nav-btns">
+            <button class="btn-ui" style="background:var(--gray)" onclick="changeQuestion(-1)">PREVIOUS</button>
+            <button class="btn-ui" style="background:var(--primary)" onclick="changeQuestion(1)">NEXT</button>
+        </div>
+    </section>
+
+    <aside id="sidebar">
+        <h4>Question Map</h4>
+        <div class="q-grid" id="palette"></div>
+    </aside>
+</main>
+
+<div id="result-screen"></div>
+
+<script>
+    const questions = [
+{ q: "Which gas is known as the 'Stranger Gas'?", a: ["Argon", "Neon", "Xenon", "Nitrous Oxide"], c: 2 },
+{ q: "Which element has the highest electrical conductivity?", a: ["Gold", "Silver", "Copper", "Aluminum"], c: 1 },
+{ q: "Which instrument measures atmospheric pressure?", a: ["Hydrometer", "Barometer", "Hygrometer", "Thermometer"], c: 1 },
+{ q: "Which law explains the upward force on a submerged object?", a: ["Boyle's Law", "Newton's Law", "Archimedes' Principle", "Pascal's Law"], c: 2 },
+{ q: "Which type of mirror is used as a rear-view mirror in vehicles?", a: ["Plane", "Concave", "Convex", "Bifocal"], c: 2 },
+{ q: "Which unit measures the power of a lens?", a: ["Watt", "Dioptre", "Candela", "Lumen"], c: 1 },
+{ q: "Which phenomenon causes the blue color of the sky?", a: ["Refraction", "Reflection", "Scattering", "Dispersion"], c: 2 },
+{ q: "Which metal is liquid at room temperature?", a: ["Sodium", "Mercury", "Gallium", "Bromine"], c: 1 },
+{ q: "Which part of the sun is visible during a total solar eclipse?", a: ["Photosphere", "Chromosphere", "Corona", "Core"], c: 2 },
+{ q: "Which fundamental force is the weakest in nature?", a: ["Gravitational", "Electromagnetic", "Strong Nuclear", "Weak Nuclear"], c: 0 },
+{ q: "Which color of light deviates the most through a prism?", a: ["Red", "Green", "Yellow", "Violet"], c: 3 },
+{ q: "Which device converts chemical energy into electrical energy?", a: ["Motor", "Generator", "Battery", "Heater"], c: 2 },
+{ q: "Which gas is used in fire extinguishers to put out electrical fires?", a: ["Oxygen", "Hydrogen", "Carbon Dioxide", "Nitrogen"], c: 2 },
+{ q: "Which material is used in the nib of a fountain pen?", a: ["Iron", "Lead", "Iridium", "Copper"], c: 2 },
+{ q: "Which scale is used to measure the intensity of earthquakes?", a: ["Celsius", "Richter", "Kelvin", "Decibel"], c: 1 },
+{ q: "Which vitamin is synthesized in the human body by sunlight?", a: ["Vitamin A", "Vitamin B", "Vitamin C", "Vitamin D"], c: 3 },
+{ q: "Which acid is found in an ant sting?", a: ["Acetic Acid", "Citric Acid", "Methanoic Acid", "Oxalic Acid"], c: 2 },
+{ q: "Which process is used to purify seawater into drinking water?", a: ["Filtration", "Distillation", "Evaporation", "Reverse Osmosis"], c: 3 },
+{ q: "Which organelle is known as the 'Powerhouse of the Cell'?", a: ["Nucleus", "Ribosome", "Mitochondria", "Lysosome"], c: 2 },
+{ q: "Which metal is the best conductor of heat?", a: ["Silver", "Copper", "Iron", "Gold"], c: 0 },
+{ q: "Which gas is used in the manufacture of Vanaspati Ghee?", a: ["Oxygen", "Nitrogen", "Hydrogen", "Helium"], c: 2 },
+{ q: "Which substance is used to make the filament of an electric bulb?", a: ["Iron", "Nichrome", "Tungsten", "Graphite"], c: 2 },
+{ q: "Which layer of the atmosphere reflects radio waves?", a: ["Troposphere", "Stratosphere", "Mesosphere", "Ionosphere"], c: 3 },
+{ q: "Which lens is used to correct Myopia (Short-sightedness)?", a: ["Convex", "Concave", "Cylindrical", "Bifocal"], c: 1 },
+{ q: "Which element is common to all acids?", a: ["Oxygen", "Nitrogen", "Hydrogen", "Sulfur"], c: 2 },
+{ q: "Which gas is filled in car tires to improve stability?", a: ["Oxygen", "Carbon Dioxide", "Nitrogen", "Argon"], c: 2 },
+{ q: "Which metal is known as 'Strategic Metal'?", a: ["Titanium", "Uranium", "Plutonium", "Lead"], c: 0 },
+{ q: "Which isotope is used in the treatment of cancer?", a: ["Iodine-131", "Cobalt-60", "Carbon-14", "Uranium-235"], c: 1 },
+{ q: "Which non-metal is a good conductor of electricity?", a: ["Sulfur", "Phosphorus", "Graphite", "Iodine"], c: 2 },
+{ q: "Which is the most abundant element in the Earth's crust?", a: ["Silicon", "Aluminum", "Oxygen", "Iron"], c: 2 },
+{ q: "Which chemical is used to preserve food?", a: ["Sodium Chloride", "Sodium Benzoate", "Sodium Carbonate", "Sodium Hydroxide"], c: 1 },
+{ q: "Which primary colors are used in television screens?", a: ["Red, Yellow, Blue", "Red, Green, Blue", "Yellow, Cyan, Magenta", "Red, White, Black"], c: 1 },
+{ q: "Which force prevents us from slipping while walking?", a: ["Gravitational", "Magnetic", "Frictional", "Centripetal"], c: 2 },
+{ q: "Which gas is known as 'Laughing Gas'?", a: ["Nitric Oxide", "Nitrous Oxide", "Nitrogen Dioxide", "Ammonia"], c: 1 },
+{ q: "Which acid is present in lemons?", a: ["Tartaric", "Malic", "Citric", "Lactic"], c: 2 },
+{ q: "Which unit is used to measure the depth of the ocean?", a: ["Knot", "Fathom", "Nautical Mile", "Meter"], c: 1 },
+{ q: "Which instrument is used to detect an earthquake?", a: ["Ammeter", "Seismograph", "Barograph", "Lactometer"], c: 1 },
+{ q: "Which material is used in a fuse wire?", a: ["Tin-Lead Alloy", "Copper-Zinc Alloy", "Pure Iron", "Aluminum"], c: 0 },
+{ q: "Which gas is responsible for the 'Greenhouse Effect'?", a: ["Oxygen", "Methane", "Nitrogen", "Argon"], c: 1 },
+{ q: "Which scientist discovered the law of gravity?", a: ["Einstein", "Newton", "Galileo", "Faraday"], c: 1 },
+{ q: "Which organ produces Insulin?", a: ["Liver", "Pancreas", "Kidney", "Spleen"], c: 1 },
+{ q: "Which metal is used to galvanize iron?", a: ["Copper", "Tin", "Zinc", "Aluminum"], c: 2 },
+{ q: "Which is the largest gland in the human body?", a: ["Thyroid", "Pituitary", "Liver", "Adrenal"], c: 2 },
+{ q: "Which metal is stored in kerosene to prevent reaction?", a: ["Magnesium", "Calcium", "Sodium", "Iron"], c: 2 },
+{ q: "Which instrument measures sound under water?", a: ["Hydrophone", "Hygrometer", "Hydrometer", "Pyrometer"], c: 0 },
+{ q: "Which type of coal has the highest carbon content?", a: ["Lignite", "Bituminous", "Peat", "Anthracite"], c: 3 },
+{ q: "Which gas is used for ripening fruits artificially?", a: ["Ethane", "Ethylene", "Methane", "Propane"], c: 1 },
+{ q: "Which acid is found in tamarind?", a: ["Citric", "Tartaric", "Acetic", "Lactic"], c: 1 },
+{ q: "Which element is used in the manufacture of matches?", a: ["White Phosphorus", "Red Phosphorus", "Sulfur", "Sodium"], c: 1 },
+{ q: "Which mirror is used by dentists to see enlarged images?", a: ["Plane", "Convex", "Concave", "Bifocal"], c: 2 },
+{ q: "Which component of blood helps in clotting?", a: ["RBC", "WBC", "Platelets", "Plasma"], c: 2 },
+{ q: "Which acid is present in the human stomach?", a: ["Sulfuric", "Nitric", "Hydrochloric", "Acetic"], c: 2 },
+{ q: "Which gas is used to fill soda water bottles?", a: ["Oxygen", "Nitrogen", "Carbon Dioxide", "Hydrogen"], c: 2 },
+{ q: "Which is the purest form of carbon?", a: ["Coal", "Graphite", "Diamond", "Fullerene"], c: 2 },
+{ q: "Which metal is the main component of Hemoglobin?", a: ["Magnesium", "Iron", "Calcium", "Zinc"], c: 1 },
+{ q: "Which instrument measures the purity of milk?", a: ["Hydrometer", "Lactometer", "Hygrometer", "Thermometer"], c: 1 },
+{ q: "Which gas is used in neon signs for orange-red glow?", a: ["Argon", "Helium", "Neon", "Krypton"], c: 2 },
+{ q: "Which process causes the sun to produce energy?", a: ["Nuclear Fission", "Nuclear Fusion", "Chemical Combustion", "Oxidation"], c: 1 },
+{ q: "Which metal is used in mobile phone batteries?", a: ["Lead", "Nickel", "Lithium", "Cadmium"], c: 2 },
+{ q: "Which part of the eye is donated in eye transplants?", a: ["Retina", "Iris", "Lens", "Cornea"], c: 3 },
+{ q: "Which acid is primarily found in vinegar?", a: ["Malic", "Citric", "Acetic", "Formic"], c: 2 },
+{ q: "Which scale is used to measure wind speed?", a: ["Beaufort", "Richter", "Kelvin", "Ampere"], c: 0 },
+{ q: "Which element is used as a moderator in nuclear reactors?", a: ["Uranium", "Thorium", "Graphite", "Boron"], c: 2 },
+{ q: "Which gas is mostly found in the sun?", a: ["Oxygen", "Hydrogen", "Helium", "Nitrogen"], c: 1 },
+{ q: "Which vitamin helps in the absorption of Calcium?", a: ["Vitamin A", "Vitamin B", "Vitamin C", "Vitamin D"], c: 3 },
+{ q: "Which is the lightest gas known?", a: ["Helium", "Nitrogen", "Hydrogen", "Oxygen"], c: 2 },
+{ q: "Which alloy is used to make aircraft bodies?", a: ["Brass", "Bronze", "Duralumin", "Steel"], c: 2 },
+{ q: "Which gas was released during the Bhopal Gas Tragedy?", a: ["Methyl Isocyanate", "Potassium Cyanide", "Ethyl Isocyanide", "Carbon Monoxide"], c: 0 },
+{ q: "Which hormone is known as the 'Fight or Flight' hormone?", a: ["Insulin", "Adrenaline", "Thyroxine", "Estrogen"], c: 1 },
+{ q: "Which acid is found in curd?", a: ["Citric", "Acetic", "Lactic", "Oxalic"], c: 2 },
+{ q: "Which instrument is used to measure electric current?", a: ["Voltmeter", "Galvanometer", "Ammeter", "Ohmeter"], c: 2 },
+{ q: "Which substance is used to make permanent magnets?", a: ["Soft Iron", "Steel", "Copper", "Aluminum"], c: 1 },
+{ q: "Which mirror is used in solar cookers?", a: ["Concave", "Convex", "Plane", "Parabolic"], c: 0 },
+{ q: "Which gas is the main constituent of Biogas?", a: ["Butane", "Methane", "Propane", "Ethane"], c: 1 },
+{ q: "Which organ filters blood in the human body?", a: ["Heart", "Lungs", "Kidney", "Liver"], c: 2 },
+{ q: "Which is the hardest substance in the human body?", a: ["Bone", "Skull", "Enamel", "Nail"], c: 2 },
+{ q: "Which component of air is essential for combustion?", a: ["Nitrogen", "Oxygen", "Carbon Dioxide", "Argon"], c: 1 },
+{ q: "Which metal is extracted from Bauxite?", a: ["Iron", "Copper", "Aluminum", "Lead"], c: 2 },
+{ q: "Which chemical is used to test for starch?", a: ["Iodine", "Copper Sulfate", "Alcohol", "Methane"], c: 0 },
+{ q: "Which planet is known as the 'Red Planet'?", a: ["Venus", "Mars", "Jupiter", "Saturn"], c: 1 },
+{ q: "Which color has the longest wavelength?", a: ["Violet", "Blue", "Green", "Red"], c: 3 },
+{ q: "Which instrument is used to measure relative humidity?", a: ["Hydrometer", "Hygrometer", "Pyrometer", "Anemometer"], c: 1 },
+{ q: "Which device converts sound energy into electrical energy?", a: ["Speaker", "Microphone", "Amplifier", "Transformer"], c: 1 },
+{ q: "Which acid is used in lead storage batteries?", a: ["Hydrochloric", "Nitric", "Sulfuric", "Phosphoric"], c: 2 },
+{ q: "Which is the most reactive metal?", a: ["Iron", "Gold", "Potassium", "Silver"], c: 2 },
+{ q: "Which gas is used in the purification of drinking water?", a: ["Oxygen", "Chlorine", "Nitrogen", "Hydrogen"], c: 1 },
+{ q: "Which part of the brain controls body balance?", a: ["Cerebrum", "Medulla", "Cerebellum", "Hypothalamus"], c: 2 },
+{ q: "Which scientist discovered the Electron?", a: ["Goldstein", "Chadwick", "Thomson", "Rutherford"], c: 2 },
+{ q: "Which gas is used for welding purposes?", a: ["Ethane", "Acetylene", "Methane", "Propane"], c: 1 },
+{ q: "Which chemical name is associated with Vitamin A?", a: ["Retinol", "Thiamine", "Calciferol", "Niacin"], c: 0 },
+{ q: "Which instrument is used to view distant objects?", a: ["Microscope", "Periscope", "Telescope", "Stethoscope"], c: 2 },
+{ q: "Which metal is present in chlorophyll?", a: ["Iron", "Magnesium", "Zinc", "Copper"], c: 1 },
+{ q: "Which gas causes global warming besides CO2?", a: ["Methane", "Oxygen", "Nitrogen", "Argon"], c: 0 },
+{ q: "Which scale is used for measuring temperature in SI units?", a: ["Celsius", "Fahrenheit", "Kelvin", "Rankine"], c: 2 },
+{ q: "Which type of wave is sound?", a: ["Transverse", "Longitudinal", "Electromagnetic", "Surface"], c: 1 },
+{ q: "Which metal is known as the 'King of Metals'?", a: ["Silver", "Iron", "Gold", "Platinum"], c: 2 },
+{ q: "Which gas is responsible for the smell of rotten eggs?", a: ["SO2", "CO2", "H2S", "NH3"], c: 2 },
+{ q: "Which process is used for making soap?", a: ["Fermentation", "Saponification", "Hydrogenation", "Polymerization"], c: 1 },
+{ q: "Which instrument measures high temperature?", a: ["Thermometer", "Pyrometer", "Manometer", "Galvanometer"], c: 1 },
+{ q: "Which unit is used to measure the intensity of sound?", a: ["Watt", "Hertz", "Decibel", "Pascal"], c: 2 },
+{ q: "Which part of the brain is responsible for the regulation of body temperature?", a: ["Cerebrum", "Hypothalamus", "Cerebellum", "Medulla"], c: 1 },
+{ q: "Which gas is used in the manufacturing of glass?", a: ["Oxygen", "Nitrogen", "Carbon Dioxide", "Chlorine"], c: 2 },
+{ q: "Which acid is present in 'Bee Stings'?", a: ["Acetic Acid", "Formic Acid", "Citric Acid", "Lactic Acid"], c: 1 },
+{ q: "Which instrument is used to measure the 'Intensity of Light'?", a: ["Lactometer", "Luxmeter", "Barometer", "Hygrometer"], c: 1 },
+{ q: "Which is the most abundant metal in the Earth's crust?", a: ["Iron", "Aluminum", "Calcium", "Sodium"], c: 1 },
+{ q: "Which gas is used to inflate 'Airplane Tires'?", a: ["Hydrogen", "Helium", "Nitrogen", "Oxygen"], c: 2 },
+{ q: "Which acid is used to remove 'Ink Spots'?", a: ["Oxalic Acid", "Acetic Acid", "Citric Acid", "Tartaric Acid"], c: 0 },
+{ q: "Which instrument is used to measure 'Short Distances'?", a: ["Odometer", "Micrometer", "Altimeter", "Fathometer"], c: 1 },
+{ q: "Which metal is used in 'Electric Fuses'?", a: ["Tin-Lead Alloy", "Copper", "Aluminum", "Iron"], c: 0 },
+{ q: "Which gas is known as the 'Laughing Gas'?", a: ["Nitric Oxide", "Nitrous Oxide", "Nitrogen Dioxide", "Ammonia"], c: 1 },
+{ q: "Which acid is found in 'Sour Milk'?", a: ["Citric Acid", "Acetic Acid", "Lactic Acid", "Oxalic Acid"], c: 2 },
+{ q: "Which instrument is used to measure 'Atmospheric Humidity'?", a: ["Hydrometer", "Hygrometer", "Anemometer", "Barometer"], c: 1 },
+{ q: "Which is the lightest 'Gas'?", a: ["Helium", "Hydrogen", "Nitrogen", "Oxygen"], c: 1 },
+{ q: "Which gas is used for 'Artificial Fruit Ripening'?", a: ["Ethylene", "Acetylene", "Methane", "Both A and B"], c: 3 },
+{ q: "Which acid is found in 'Apples'?", a: ["Citric Acid", "Malic Acid", "Oxalic Acid", "Tartaric Acid"], c: 1 },
+{ q: "Which instrument is used to measure 'High Altitudes'?", a: ["Altimeter", "Barometer", "Thermometer", "Odometer"], c: 0 },
+{ q: "Which metal is known as 'Quick Silver'?", a: ["Silver", "Mercury", "Gold", "Platinum"], c: 1 },
+{ q: "Which gas is used in 'Neon Signs'?", a: ["Argon", "Neon", "Helium", "Krypton"], c: 1 },
+{ q: "Which acid is used in 'Car Batteries'?", a: ["Hydrochloric Acid", "Nitric Acid", "Sulfuric Acid", "Phosphoric Acid"], c: 2 },
+{ q: "Which instrument is used to measure 'Blood Pressure'?", a: ["Sphygmomanometer", "Stethoscope", "Thermometer", "Barometer"], c: 0 },
+{ q: "Which metal is used in 'Nuclear Reactors' to control the reaction?", a: ["Uranium", "Cadmium", "Iron", "Lead"], c: 1 },
+{ q: "Which gas is known as 'Marsh Gas'?", a: ["Ethane", "Methane", "Propane", "Butane"], c: 1 },
+{ q: "Which acid is found in 'Vinegar'?", a: ["Formic Acid", "Acetic Acid", "Citric Acid", "Lactic Acid"], c: 1 },
+{ q: "Which instrument is used to measure 'Purity of Milk'?", a: ["Hydrometer", "Lactometer", "Barometer", "Thermometer"], c: 1 },
+{ q: "Which is the hardest 'Natural Substance'?", a: ["Gold", "Iron", "Diamond", "Platinum"], c: 2 },
+{ q: "Which gas is used to extinguish 'Fire'?", a: ["Oxygen", "Nitrogen", "Carbon Dioxide", "Hydrogen"], c: 2 },
+{ q: "Which acid is found in 'Lemons'?", a: ["Lactic Acid", "Citric Acid", "Tartaric Acid", "Formic Acid"], c: 1 },
+{ q: "Which instrument is used to measure 'Earthquake Intensity'?", a: ["Seismograph", "Barometer", "Hygrometer", "Polygraph"], c: 0 },
+{ q: "Which metal is the 'Best Conductor' of electricity?", a: ["Gold", "Silver", "Copper", "Aluminum"], c: 1 },
+{ q: "Which gas is filled in 'Soda Water'?", a: ["Oxygen", "Nitrogen", "Carbon Dioxide", "Hydrogen"], c: 2 },
+{ q: "Which acid is present in 'Ant Stings'?", a: ["Formic Acid", "Acetic Acid", "Lactic Acid", "Oxalic Acid"], c: 0 },
+{ q: "Which instrument is used to measure 'Ocean Depth'?", a: ["Odometer", "Fathometer", "Altimeter", "Hydrometer"], c: 1 },
+{ q: "Which is the most 'Ductile Metal'?", a: ["Silver", "Copper", "Gold", "Aluminum"], c: 2 },
+{ q: "Which gas is used in 'Electric Bulbs'?", a: ["Oxygen", "Argon", "Hydrogen", "Carbon Dioxide"], c: 1 },
+{ q: "Which acid is found in 'Grapes'?", a: ["Oxalic Acid", "Tartaric Acid", "Citric Acid", "Acetic Acid"], c: 1 },
+{ q: "Which instrument is used to measure 'Electric Current'?", a: ["Voltmeter", "Ammeter", "Ohmeter", "Wattmeter"], c: 1 },
+{ q: "Which metal is found in 'Hemoglobin'?", a: ["Magnesium", "Iron", "Copper", "Zinc"], c: 1 },
+{ q: "Which gas is responsible for 'Ozone Depletion'?", a: ["CO2", "CFCs", "CH4", "SO2"], c: 1 },
+{ q: "Which acid is found in 'Curd'?", a: ["Citric Acid", "Lactic Acid", "Acetic Acid", "Oxalic Acid"], c: 1 },
+{ q: "Which instrument is used to measure 'Speed' of a ship?", a: ["Odometer", "Knot", "Tachometer", "Chronometer"], c: 1 },
+{ q: "Which is the most 'Malleable Metal'?", a: ["Gold", "Silver", "Iron", "Copper"], c: 0 },
+{ q: "Which gas is used in 'LPG'?", a: ["Methane", "Propane", "Butane", "Both B and C"], c: 3 },
+{ q: "Which acid is found in 'Tomatoes'?", a: ["Oxalic Acid", "Citric Acid", "Malic Acid", "All of the above"], c: 3 },
+{ q: "Which instrument is used to measure 'High Temperatures'?", a: ["Thermometer", "Pyrometer", "Barometer", "Manometer"], c: 1 },
+{ q: "Which metal is used in 'Photoelectric Cells'?", a: ["Sodium", "Potassium", "Cesium", "Magnesium"], c: 2 },
+{ q: "Which gas is used for 'Fruit Storage'?", a: ["Oxygen", "Nitrogen", "Carbon Dioxide", "Ethylene"], c: 1 },
+{ q: "Which acid is used as a 'Preservative' in food?", a: ["Benzoic Acid", "Acetic Acid", "Citric Acid", "All of the above"], c: 3 },
+{ q: "Which instrument is used to measure 'Sound under water'?", a: ["Hydrophone", "Hygrometer", "Hydrometer", "Pyrometer"], c: 0 },
+{ q: "Which metal is 'Liquid' at room temperature?", a: ["Mercury", "Gallium", "Cesium", "All of the above"], c: 0 },
+{ q: "Which gas is produced during 'Fermentation'?", a: ["Oxygen", "Hydrogen", "Carbon Dioxide", "Nitrogen"], c: 2 },
+{ q: "Which acid is found in 'Tea'?", a: ["Tannic Acid", "Malic Acid", "Citric Acid", "Lactic Acid"], c: 0 },
+{ q: "Which instrument is used to measure 'Atmospheric Pressure'?", a: ["Hydrometer", "Barometer", "Anemometer", "Thermometer"], c: 1 },
+{ q: "Which metal is used to 'Galvanize' iron?", a: ["Copper", "Zinc", "Tin", "Aluminum"], c: 1 },
+{ q: "Which gas is known as the 'Fuel of the Future'?", a: ["Methane", "Hydrogen", "CNG", "LPG"], c: 1 },
+{ q: "Which acid is found in 'Apples'?", a: ["Malic Acid", "Citric Acid", "Tartaric Acid", "Oxalic Acid"], c: 0 },
+{ q: "Which instrument is used to measure 'Wind Velocity'?", a: ["Barometer", "Anemometer", "Hygrometer", "Hydrometer"], c: 1 },
+{ q: "Which is the 'Lightest Metal'?", a: ["Sodium", "Lithium", "Magnesium", "Potassium"], c: 1 },
+{ q: "Which gas is used in 'Dry Cleaning'?", a: ["Liquid CO2", "Benzene", "Petrol", "All of the above"], c: 3 },
+{ q: "Which acid is found in 'Butter'?", a: ["Butyric Acid", "Oleic Acid", "Stearic Acid", "Lactic Acid"], c: 0 },
+{ q: "Which instrument is used to detect 'Lies'?", a: ["Polygraph", "Photometer", "Seismograph", "Radiometer"], c: 0 },
+{ q: "Which metal is used in 'Storage Batteries'?", a: ["Lead", "Copper", "Aluminum", "Zinc"], c: 0 },
+{ q: "Which gas is released during 'Photosynthesis'?", a: ["Carbon Dioxide", "Oxygen", "Nitrogen", "Methane"], c: 1 },
+{ q: "Which acid is found in 'Wheat'?", a: ["Glutamic Acid", "Oleic Acid", "Stearic Acid", "Lactic Acid"], c: 0 },
+{ q: "Which instrument is used to measure 'Small Currents'?", a: ["Ammeter", "Voltmeter", "Galvanometer", "Ohmeter"], c: 2 },
+{ q: "Which is the most 'Reactive Halogen'?", a: ["Chlorine", "Fluorine", "Bromine", "Iodine"], c: 1 },
+{ q: "Which gas is used in 'Neon Signs'?", a: ["Argon", "Neon", "Helium", "Krypton"], c: 1 },
+{ q: "Which acid is used in 'Eye Wash'?", a: ["Boric Acid", "Nitric Acid", "Sulfuric Acid", "Acetic Acid"], c: 0 },
+{ q: "Which instrument is used to measure 'Humidity'?", a: ["Hydrometer", "Hygrometer", "Anemometer", "Barometer"], c: 1 },
+{ q: "Which metal is used in 'Mobile Batteries'?", a: ["Lead", "Nickel", "Lithium", "Cadmium"], c: 2 },
+{ q: "Which gas is produced during 'Fermentation'?", a: ["Oxygen", "Hydrogen", "Carbon Dioxide", "Nitrogen"], c: 2 },
+{ q: "Which acid is found in 'Tomatoes'?", a: ["Oxalic Acid", "Citric Acid", "Malic Acid", "All of the above"], c: 3 },
+{ q: "Which instrument is used to measure 'Atmospheric Pressure'?", a: ["Hydrometer", "Barometer", "Anemometer", "Thermometer"], c: 1 },
+{ q: "Which is the main ore of 'Mercury'?", a: ["Bauxite", "Cinnabar", "Hematite", "Galena"], c: 1 },
+{ q: "Which gas is used for 'Fruit Ripening'?", a: ["Ethylene", "Methane", "Ethane", "Acetylene"], c: 0 },
+{ q: "Which acid is used as a 'Food Preservative'?", a: ["Benzoic Acid", "Citric Acid", "Acetic Acid", "All of the above"], c: 3 },
+{ q: "Which instrument is used to see 'Microscopic Objects'?", a: ["Telescope", "Microscope", "Periscope", "Endoscope"], c: 1 },
+{ q: "Which metal is found in 'Chlorophyll'?", a: ["Iron", "Magnesium", "Copper", "Zinc"], c: 1 },
+{ q: "Which gas is used in 'Tigers/Emergency Lights'?", a: ["Neon", "Krypton", "Xenon", "Argon"], c: 2 },
+{ q: "Which acid is found in 'Ant Stings'?", a: ["Formic Acid", "Acetic Acid", "Lactic Acid", "Oxalic Acid"], c: 0 },
+{ q: "Which instrument is used to measure 'Ocean Depth'?", a: ["Odometer", "Fathometer", "Altimeter", "Hydrometer"], c: 1 },
+{ q: "Which is the best conductor of 'Heat'?", a: ["Silver", "Copper", "Gold", "Lead"], c: 0 },
+{ q: "Which gas is the main component of 'LPG'?", a: ["Methane", "Propane", "Butane", "Both B and C"], c: 3 },
+{ q: "Which acid is found in 'Apples'?", a: ["Malic Acid", "Citric Acid", "Tartaric Acid", "Oxalic Acid"], c: 0 },
+{ q: "Which instrument is used to measure 'Wind Speed'?", a: ["Barometer", "Anemometer", "Hygrometer", "Hydrometer"], c: 1 },
+{ q: "Which metal is used for making 'Aircrafts'?", a: ["Iron", "Aluminum", "Duralumin", "Stainless Steel"], c: 2 },
+{ q: "Which gas is used in 'Fire Extinguishers'?", a: ["Oxygen", "Nitrogen", "Carbon Dioxide", "Hydrogen"], c: 2 },
+{ q: "Which acid is found in 'Spinach'?", a: ["Oxalic Acid", "Citric Acid", "Malic Acid", "Lactic Acid"], c: 0 },
+{ q: "Which instrument is used to measure 'Solar Radiation'?", a: ["Photometer", "Pyrheliometer", "Barometer", "Thermometer"], c: 1 },
+{ q: "Which is the densest 'Metal'?", a: ["Gold", "Lead", "Osmium", "Platinum"], c: 2 },
+{ q: "Which gas is known as the 'Fuel of Future'?", a: ["Methane", "Hydrogen", "CNG", "LPG"], c: 1 },
+{ q: "Which acid is found in 'Guavas'?", a: ["Citric Acid", "Oxalic Acid", "Malic Acid", "Ascorbic Acid"], c: 3 },
+{ q: "Which instrument is used to measure 'Altitude'?", a: ["Barometer", "Altimeter", "Odometer", "Speedometer"], c: 1 },
+{ q: "Which metal is known as 'Quick Silver'?", a: ["Silver", "Mercury", "Sodium", "Gold"], c: 1 },
+{ q: "Which gas is used in 'Welding'?", a: ["Oxygen and Hydrogen", "Oxygen and Acetylene", "Oxygen and Methane", "Oxygen and Nitrogen"], c: 1 },
+{ q: "Which acid is present in 'Soda Water'?", a: ["Sulfuric Acid", "Carbonic Acid", "Nitric Acid", "Hydrochloric Acid"], c: 1 },
+{ q: "Which instrument is used to measure 'Milk Purity'?", a: ["Hydrometer", "Lactometer", "Barometer", "Viscometer"], c: 1 },
+{ q: "Which metal is used in 'Galvanization'?", a: ["Copper", "Zinc", "Tin", "Aluminum"], c: 1 },
+{ q: "Which gas is known as 'Sun's Energy Source'?", a: ["Helium", "Hydrogen", "Nitrogen", "Oxygen"], c: 1 },
+{ q: "Which acid is found in 'Wheat'?", a: ["Glutamic Acid", "Oleic Acid", "Stearic Acid", "Lactic Acid"], c: 0 },
+{ q: "Which instrument is used to measure 'Small Lengths'?", a: ["Screw Gauge", "Vernier Callipers", "Spherometer", "All of the above"], c: 3 },
+{ q: "Which metal is the 'Poorest Conductor' of electricity?", a: ["Iron", "Lead", "Mercury", "Bismuth"], c: 1 },
+{ q: "Which part of the human ear is responsible for maintaining body balance?", a: ["Eardrum", "Cochlea", "Semicircular canals", "Auditory nerve"], c: 2 },
+{ q: "Which gas is known as 'Artificial Silk'?", a: ["Nylon", "Rayon", "Polyester", "Acrylic"], c: 1 },
+{ q: "Which acid is found in 'Stinging Nettles'?", a: ["Methanoic acid", "Citric acid", "Tartaric acid", "Oxalic acid"], c: 0 },
+{ q: "Which instrument is used to measure the power of electric circuit?", a: ["Voltmeter", "Wattmeter", "Ammeter", "Galvanometer"], c: 1 },
+{ q: "Which is the most common salt in seawater?", a: ["Magnesium Chloride", "Calcium Carbonate", "Sodium Chloride", "Potassium Chloride"], c: 2 },
+{ q: "Which element is used in the manufacture of safety matches?", a: ["White Phosphorus", "Red Phosphorus", "Sulfur", "Magnesium"], c: 1 },
+{ q: "Which gas is used to produce the 'Fizz' in soft drinks?", a: ["Oxygen", "Hydrogen", "Carbon Dioxide", "Nitrogen"], c: 2 },
+{ q: "Which is the only metal that is a liquid at room temperature?", a: ["Gallium", "Mercury", "Cesium", "Sodium"], c: 1 },
+{ q: "Which part of the eye determines the color of the eye?", a: ["Pupil", "Retina", "Iris", "Cornea"], c: 2 },
+{ q: "Which gas is released when water is added to Calcium Carbide?", a: ["Methane", "Ethane", "Acetylene", "Ethylene"], c: 2 },
+{ q: "Which acid is used to clean gold ornaments?", a: ["Sulfuric Acid", "Nitric Acid", "Aqua Regia", "Hydrochloric Acid"], c: 2 },
+{ q: "Which metal is used for making electric wires?", a: ["Silver", "Copper", "Aluminum", "Both B and C"], c: 3 },
+{ q: "Which is the largest gland in the human body?", a: ["Pancreas", "Pituitary", "Liver", "Thyroid"], c: 2 },
+{ q: "Which gas is used for filling 'Weather Balloons'?", a: ["Helium", "Hydrogen", "Neon", "Nitrogen"], c: 0 },
+{ q: "Which acid is found in 'Sour Milk'?", a: ["Citric Acid", "Acetic Acid", "Lactic Acid", "Oxalic Acid"], c: 2 },
+{ q: "Which instrument is used to measure the intensity of an earthquake?", a: ["Seismograph", "Barometer", "Hygrometer", "Polygraph"], c: 0 },
+{ q: "Which metal is present in 'Vitamin B12'?", a: ["Iron", "Magnesium", "Cobalt", "Copper"], c: 2 },
+{ q: "Which gas is responsible for the 'Ozone Layer Depletion'?", a: ["CO2", "CFCs", "CH4", "SO2"], c: 1 },
+{ q: "Which is the strongest natural fiber?", a: ["Cotton", "Silk", "Wool", "Jute"], c: 1 },
+{ q: "Which acid is found in 'Urine'?", a: ["Nitric Acid", "Uric Acid", "Sulfuric Acid", "Acetic Acid"], c: 1 },
+{ q: "Which instrument is used to measure the purity of milk?", a: ["Hydrometer", "Lactometer", "Barometer", "Thermometer"], c: 1 },
+{ q: "Which gas is filled in 'Electric Bulbs'?", a: ["Oxygen", "Argon", "Hydrogen", "Carbon Dioxide"], c: 1 },
+{ q: "Which metal is used in the 'Filament' of an electric heater?", a: ["Tungsten", "Nichrome", "Copper", "Aluminum"], c: 1 },
+{ q: "Which acid is present in 'Lemons'?", a: ["Lactic Acid", "Citric Acid", "Tartaric Acid", "Formic Acid"], c: 1 },
+{ q: "Which is the most abundant gas in the Earth's atmosphere?", a: ["Oxygen", "Hydrogen", "Nitrogen", "Carbon Dioxide"], c: 2 },
+{ q: "Which part of the brain is the center of memory and intelligence?", a: ["Cerebellum", "Cerebrum", "Medulla", "Thalamus"], c: 1 },
+{ q: "Which gas is used for 'Dry Cleaning'?", a: ["Liquid CO2", "Benzene", "Petrol", "All of the above"], c: 3 },
+{ q: "Which acid is found in 'Grapes'?", a: ["Oxalic Acid", "Tartaric Acid", "Citric Acid", "Acetic Acid"], c: 1 },
+{ q: "Which instrument is used to measure 'Speed' of a vehicle?", a: ["Odometer", "Speedometer", "Tachometer", "Chronometer"], c: 1 },
+{ q: "Which is the lightest element in the universe?", a: ["Helium", "Hydrogen", "Lithium", "Oxygen"], c: 1 },
+{ q: "Which gas is known as 'Laughing Gas'?", a: ["Nitrous Oxide", "Nitric Oxide", "Nitrogen Dioxide", "Ammonia"], c: 0 },
+{ q: "Which acid is used in the manufacture of 'Fertilizers'?", a: ["Nitric Acid", "Sulfuric Acid", "Phosphoric Acid", "All of the above"], c: 3 },
+{ q: "Which instrument is used to measure 'Blood Pressure'?", a: ["Stethoscope", "Sphygmomanometer", "Thermometer", "Barometer"], c: 1 },
+{ q: "Which is the hardest form of 'Carbon'?", a: ["Graphite", "Diamond", "Coal", "Coke"], c: 1 },
+{ q: "Which gas is used to preserve 'Food Items' in packets?", a: ["Oxygen", "Hydrogen", "Nitrogen", "Helium"], c: 2 },
+{ q: "Which acid is present in 'Vinegar'?", a: ["Formic Acid", "Acetic Acid", "Citric Acid", "Lactic Acid"], c: 1 },
+{ q: "Which instrument is used to measure 'Small Currents'?", a: ["Ammeter", "Voltmeter", "Galvanometer", "Ohmeter"], c: 2 },
+{ q: "Which metal is used in 'Photoelectric Cells'?", a: ["Sodium", "Potassium", "Cesium", "Magnesium"], c: 2 },
+{ q: "Which gas is known as 'Marsh Gas'?", a: ["Ethane", "Methane", "Propane", "Butane"], c: 1 },
+{ q: "Which acid is found in 'Butter' (rancid)?", a: ["Butyric Acid", "Oleic Acid", "Stearic Acid", "Lactic Acid"], c: 0 },
+{ q: "Which instrument is used to measure 'High Temperatures'?", a: ["Thermometer", "Pyrometer", "Barometer", "Manometer"], c: 1 },
+{ q: "Which is the most reactive 'Halogen'?", a: ["Chlorine", "Fluorine", "Bromine", "Iodine"], c: 1 },
+{ q: "Which gas is used in 'Neon Signs'?", a: ["Argon", "Neon", "Helium", "Krypton"], c: 1 },
+{ q: "Which acid is used in 'Eye Wash'?", a: ["Boric Acid", "Nitric Acid", "Sulfuric Acid", "Acetic Acid"], c: 0 },
+{ q: "Which instrument is used to measure 'Humidity'?", a: ["Hydrometer", "Hygrometer", "Anemometer", "Barometer"], c: 1 },
+{ q: "Which metal is used in 'Mobile Batteries'?", a: ["Lead", "Nickel", "Lithium", "Cadmium"], c: 2 },
+{ q: "Which gas is produced during 'Fermentation'?", a: ["Oxygen", "Hydrogen", "Carbon Dioxide", "Nitrogen"], c: 2 },
+{ q: "Which acid is found in 'Tomatoes'?", a: ["Oxalic Acid", "Citric Acid", "Malic Acid", "All of the above"], c: 3 },
+{ q: "Which instrument is used to measure 'Atmospheric Pressure'?", a: ["Hydrometer", "Barometer", "Anemometer", "Thermometer"], c: 1 },
+{ q: "Which is the main ore of 'Mercury'?", a: ["Bauxite", "Cinnabar", "Hematite", "Galena"], c: 1 },
+{ q: "Which gas is used for 'Fruit Ripening'?", a: ["Ethylene", "Methane", "Ethane", "Acetylene"], c: 0 },
+{ q: "Which acid is used as a 'Food Preservative'?", a: ["Benzoic Acid", "Citric Acid", "Acetic Acid", "All of the above"], c: 3 },
+{ q: "Which instrument is used to see 'Microscopic Objects'?", a: ["Telescope", "Microscope", "Periscope", "Endoscope"], c: 1 },
+{ q: "Which metal is found in 'Chlorophyll'?", a: ["Iron", "Magnesium", "Copper", "Zinc"], c: 1 },
+{ q: "Which gas is used in 'Tigers/Emergency Lights'?", a: ["Neon", "Krypton", "Xenon", "Argon"], c: 2 },
+{ q: "Which acid is found in 'Ant Stings'?", a: ["Formic Acid", "Acetic Acid", "Lactic Acid", "Oxalic Acid"], c: 0 },
+{ q: "Which instrument is used to measure 'Ocean Depth'?", a: ["Odometer", "Fathometer", "Altimeter", "Hydrometer"], c: 1 },
+{ q: "Which is the best conductor of 'Heat'?", a: ["Silver", "Copper", "Gold", "Lead"], c: 0 },
+{ q: "Which gas is the main component of 'LPG'?", a: ["Methane", "Propane", "Butane", "Both B and C"], c: 3 },
+{ q: "Which acid is found in 'Apples'?", a: ["Malic Acid", "Citric Acid", "Tartaric Acid", "Oxalic Acid"], c: 0 },
+{ q: "Which instrument is used to measure 'Wind Speed'?", a: ["Barometer", "Anemometer", "Hygrometer", "Hydrometer"], c: 1 },
+{ q: "Which metal is used for making 'Aircrafts'?", a: ["Iron", "Aluminum", "Duralumin", "Stainless Steel"], c: 2 },
+{ q: "Which gas is used in 'Fire Extinguishers'?", a: ["Oxygen", "Nitrogen", "Carbon Dioxide", "Hydrogen"], c: 2 },
+{ q: "Which acid is found in 'Spinach'?", a: ["Oxalic Acid", "Citric Acid", "Malic Acid", "Lactic Acid"], c: 0 },
+{ q: "Which instrument is used to measure 'Solar Radiation'?", a: ["Photometer", "Pyrheliometer", "Barometer", "Thermometer"], c: 1 },
+{ q: "Which is the densest 'Metal'?", a: ["Gold", "Lead", "Osmium", "Platinum"], c: 2 },
+{ q: "Which gas is known as the 'Fuel of Future'?", a: ["Methane", "Hydrogen", "CNG", "LPG"], c: 1 },
+{ q: "Which acid is found in 'Guavas'?", a: ["Citric Acid", "Oxalic Acid", "Malic Acid", "Ascorbic Acid"], c: 3 },
+{ q: "Which instrument is used to measure 'Altitude'?", a: ["Barometer", "Altimeter", "Odometer", "Speedometer"], c: 1 },
+{ q: "Which metal is known as 'Quick Silver'?", a: ["Silver", "Mercury", "Sodium", "Gold"], c: 1 },
+{ q: "Which gas is used in 'Welding'?", a: ["Oxygen and Hydrogen", "Oxygen and Acetylene", "Oxygen and Methane", "Oxygen and Nitrogen"], c: 1 },
+{ q: "Which acid is present in 'Soda Water'?", a: ["Sulfuric Acid", "Carbonic Acid", "Nitric Acid", "Hydrochloric Acid"], c: 1 },
+{ q: "Which instrument is used to measure 'Milk Purity'?", a: ["Hydrometer", "Lactometer", "Barometer", "Viscometer"], c: 1 },
+{ q: "Which metal is used in 'Galvanization'?", a: ["Copper", "Zinc", "Tin", "Aluminum"], c: 1 },
+{ q: "Which gas is known as 'Sun's Energy Source'?", a: ["Helium", "Hydrogen", "Nitrogen", "Oxygen"], c: 1 },
+{ q: "Which acid is found in 'Wheat'?", a: ["Glutamic Acid", "Oleic Acid", "Stearic Acid", "Lactic Acid"], c: 0 },
+{ q: "Which instrument is used to measure 'Small Lengths'?", a: ["Screw Gauge", "Vernier Callipers", "Spherometer", "All of the above"], c: 3 },
+{ q: "Which metal is the 'Poorest Conductor' of electricity?", a: ["Iron", "Lead", "Mercury", "Bismuth"], c: 1 },
+{ q: "Which gas is used in 'Swimming Pools' to kill bacteria?", a: ["Oxygen", "Nitrogen", "Chlorine", "Fluorine"], c: 2 },
+{ q: "Which acid is found in 'Tamarind'?", a: ["Citric Acid", "Tartaric Acid", "Acetic Acid", "Lactic Acid"], c: 1 },
+{ q: "Which instrument is used to measure 'Blood Sugar'?", a: ["Sphygmomanometer", "Glucometer", "Thermometer", "Stethoscope"], c: 1 },
+{ q: "Which metal is used in 'Atomic Clocks'?", a: ["Cesium", "Rubidium", "Quartz", "Silicon"], c: 0 },
+{ q: "Which gas is released during 'Photosynthesis'?", a: ["Carbon Dioxide", "Oxygen", "Nitrogen", "Methane"], c: 1 },
+{ q: "Which acid is found in 'Curd'?", a: ["Citric Acid", "Lactic Acid", "Acetic Acid", "Oxalic Acid"], c: 1 },
+{ q: "Which instrument is used to measure 'Voltage'?", a: ["Ammeter", "Voltmeter", "Wattmeter", "Galvanometer"], c: 1 },
+{ q: "Which metal is used in 'Nuclear Reactors' to absorb neutrons?", a: ["Uranium", "Cadmium", "Boron", "Both B and C"], c: 3 },
+{ q: "Which gas is found in 'Highest Quantity' in the universe?", a: ["Helium", "Hydrogen", "Oxygen", "Nitrogen"], c: 1 },
+{ q: "Which acid is found in 'Oranges'?", a: ["Citric Acid", "Tartaric Acid", "Lactic Acid", "Acetic Acid"], c: 0 },
+{ q: "Which instrument is used to measure 'Magnetic Field'?", a: ["Magnetometer", "Ammeter", "Voltmeter", "Galvanometer"], c: 0 },
+{ q: "Which metal is used for 'Jewelry'?", a: ["Gold", "Silver", "Platinum", "All of the above"], c: 3 },
+{ q: "Which gas is used in 'Food Storage' to prevent oxidation?", a: ["Nitrogen", "Oxygen", "Hydrogen", "Carbon Dioxide"], c: 0 },
+{ q: "Which acid is found in 'Fats'?", a: ["Fatty Acid", "Citric Acid", "Lactic Acid", "Acetic Acid"], c: 0 },
+{ q: "Which instrument is used to detect 'Radiation'?", a: ["Geiger Counter", "Photometer", "Barometer", "Thermometer"], c: 0 },
+{ q: "Which metal is 'Liquid' at 30°C?", a: ["Mercury", "Gallium", "Cesium", "All of the above"], c: 3 },
+{ q: "Which gas is used in 'Advertising Signs'?", a: ["Neon", "Argon", "Helium", "Nitrogen"], c: 0 },
+{ q: "Which acid is found in 'Onions'?", a: ["Sulfenic Acid", "Citric Acid", "Lactic Acid", "Oxalic Acid"], c: 0 },
+{ q: "Which instrument is used to measure 'Power' of a lens?", a: ["Focometer", "Dioptrometer", "Photometer", "Barometer"], c: 1 },
+{ q: "Which metal is used in 'Car Radiators'?", a: ["Iron", "Copper", "Aluminum", "Brass"], c: 1 },
+{ q: "Which gas is known as 'Dry Ice'?", a: ["Solid Carbon Dioxide", "Solid Nitrogen", "Solid Oxygen", "Solid Hydrogen"], c: 0 },
+{ q: "Which acid is found in 'Pears'?", a: ["Malic Acid", "Citric Acid", "Tartaric Acid", "Oxalic Acid"], c: 0 },
+{ q: "Which instrument is used to measure 'Density' of a liquid?", a: ["Hydrometer", "Barometer", "Anemometer", "Thermometer"], c: 0 },
+{ q: "Which metal is used in 'Dental Fillings'?", a: ["Gold", "Silver", "Amalgam", "All of the above"], c: 3 },
+{ q: "Which part of the plant is responsible for transporting water?", a: ["Phloem", "Xylem", "Stomata", "Cortex"], c: 1 },
+{ q: "Which gas is used to extinguish fire?", a: ["Oxygen", "Carbon Dioxide", "Hydrogen", "Neon"], c: 1 },
+{ q: "Which is the largest organ of the human body?", a: ["Liver", "Skin", "Heart", "Lungs"], c: 1 },
+{ q: "Which instrument is used to measure the growth of plants?", a: ["Crescograph", "Hydrometer", "Barometer", "Photometer"], c: 0 },
+{ q: "Which vitamin deficiency causes Night Blindness?", a: ["Vitamin B", "Vitamin C", "Vitamin K", "Vitamin A"], c: 3 },
+{ q: "Which element is used for making solar cells?", a: ["Silver", "Silicon", "Aluminum", "Carbon"], c: 1 },
+{ q: "Which acid is present in an apple?", a: ["Citric Acid", "Malic Acid", "Oxalic Acid", "Lactic Acid"], c: 1 },
+{ q: "Which is the most common element in the universe?", a: ["Oxygen", "Nitrogen", "Hydrogen", "Helium"], c: 2 },
+{ q: "Which device is used to measure the purity of gold?", a: ["Hydrometer", "Sclerometer", "Karatmeter", "Lactometer"], c: 2 },
+{ q: "Which layer of the atmosphere contains the Ozone layer?", a: ["Troposphere", "Stratosphere", "Mesosphere", "Exosphere"], c: 1 },
+{ q: "Which metal is the poorest conductor of heat?", a: ["Lead", "Mercury", "Calcium", "Sodium"], c: 0 },
+{ q: "Which chemical is used to remove rust stains from clothes?", a: ["Oxalic Acid", "Alcohol", "Ether", "Kerosene"], c: 0 },
+{ q: "Which lens is used to correct Hypermetropia (Long-sightedness)?", a: ["Concave", "Convex", "Cylindrical", "Bifocal"], c: 1 },
+{ q: "Which gas is commonly known as 'Marsh Gas'?", a: ["Ethane", "Methane", "Propane", "Acetylene"], c: 1 },
+{ q: "Which isotope of Hydrogen is radioactive?", a: ["Protium", "Deuterium", "Tritium", "None"], c: 2 },
+{ q: "Which hormone is responsible for the 'Ripening of Fruits'?", a: ["Auxin", "Gibberellin", "Ethylene", "Cytokinin"], c: 2 },
+{ q: "Which is the lightest metal in the periodic table?", a: ["Sodium", "Lithium", "Magnesium", "Potassium"], c: 1 },
+{ q: "Which gas is used in a refrigerator for cooling?", a: ["Ammonia", "Carbon Dioxide", "Freon", "Oxygen"], c: 2 },
+{ q: "Which metal is used in a thermometer?", a: ["Iron", "Copper", "Mercury", "Silver"], c: 2 },
+{ q: "Which vitamin is water-soluble?", a: ["Vitamin A", "Vitamin D", "Vitamin E", "Vitamin C"], c: 3 },
+{ q: "Which gas is found in the highest percentage in the earth's atmosphere?", a: ["Oxygen", "Nitrogen", "Carbon Dioxide", "Argon"], c: 1 },
+{ q: "Which mineral is necessary for the coagulation of blood?", a: ["Iron", "Calcium", "Sodium", "Magnesium"], c: 1 },
+{ q: "Which is the longest bone in the human body?", a: ["Stapes", "Humerus", "Femur", "Tibia"], c: 2 },
+{ q: "Which chemical is used in the 'Ink' of voting marks?", a: ["Silver Nitrate", "Sodium Chloride", "Silver Bromide", "Potassium Chlorate"], c: 0 },
+{ q: "Which branch of biology deals with the study of fungi?", a: ["Phycology", "Mycology", "Cytology", "Histology"], c: 1 },
+{ q: "Which metal is used in the manufacturing of lightning conductors?", a: ["Aluminum", "Iron", "Copper", "Zinc"], c: 2 },
+{ q: "Which scientist proposed the 'Big Bang Theory'?", a: ["Georges Lemaître", "Edwin Hubble", "Stephen Hawking", "Albert Einstein"], c: 0 },
+{ q: "Which part of the brain controls involuntary actions like breathing?", a: ["Cerebrum", "Cerebellum", "Medulla Oblongata", "Pons"], c: 2 },
+{ q: "Which is the main ore of Aluminum?", a: ["Hematite", "Bauxite", "Magnetite", "Siderite"], c: 1 },
+{ q: "Which gas is used to produce artificial rain?", a: ["Silver Iodide", "Dry Ice", "Both A and B", "Nitrogen"], c: 2 },
+{ q: "Which vitamin is also known as 'Ascorbic Acid'?", a: ["Vitamin A", "Vitamin B", "Vitamin C", "Vitamin K"], c: 2 },
+{ q: "Which instrument is used to measure the intensity of light?", a: ["Photometer", "Ammeter", "Lactometer", "Barometer"], c: 0 },
+{ q: "Which gas is released during the process of photosynthesis?", a: ["Carbon Dioxide", "Oxygen", "Nitrogen", "Hydrogen"], c: 1 },
+{ q: "Which is the second most abundant element in the universe?", a: ["Hydrogen", "Helium", "Oxygen", "Carbon"], c: 1 },
+{ q: "Which metal is called the 'Metal of Future'?", a: ["Copper", "Iron", "Titanium", "Aluminum"], c: 2 },
+{ q: "Which is the smallest bone in the human body?", a: ["Stapes", "Phalanges", "Nasal", "Carpals"], c: 0 },
+{ q: "Which gas is known as the 'Fuel of the Future'?", a: ["Methane", "Hydrogen", "Helium", "Oxygen"], c: 1 },
+{ q: "Which acid is present in 'Soda Water'?", a: ["Sulfuric Acid", "Carbonic Acid", "Nitric Acid", "Acetic Acid"], c: 1 },
+{ q: "Which organ is affected by 'Jaundice'?", a: ["Kidney", "Heart", "Liver", "Lungs"], c: 2 },
+{ q: "Which chemical is used to purify water by killing bacteria?", a: ["Iodine", "Chlorine", "Fluorine", "Bromine"], c: 1 },
+{ q: "Which substance is used to retard the setting of cement?", a: ["Alumina", "Gypsum", "Silica", "Magnesia"], c: 1 },
+{ q: "Which instrument is used to measure the speed of an aircraft?", a: ["Altimeter", "Tachometer", "Anemometer", "Barometer"], c: 1 },
+{ q: "Which is the softest mineral?", a: ["Diamond", "Talc", "Gypsum", "Quartz"], c: 1 },
+{ q: "Which gas is primarily responsible for 'Acid Rain'?", a: ["CO2", "SO2 and NO2", "CO", "CH4"], c: 1 },
+{ q: "Which mirror is used in 'Periscopes'?", a: ["Concave", "Convex", "Plane", "Parabolic"], c: 2 },
+{ q: "Which vitamin deficiency causes 'Scurvy'?", a: ["Vitamin A", "Vitamin B", "Vitamin C", "Vitamin D"], c: 2 },
+{ q: "Which element is used to harden rubber (Vulcanization)?", a: ["Carbon", "Silicon", "Sulfur", "Phosphorus"], c: 2 },
+{ q: "Which instrument measures the speed of wind?", a: ["Barometer", "Hydrometer", "Anemometer", "Thermometer"], c: 2 },
+{ q: "Which part of the plant cell is semi-permeable?", a: ["Cell Wall", "Plasma Membrane", "Cytoplasm", "Nucleus"], c: 1 },
+{ q: "Which gas is used to inflate balloons?", a: ["Oxygen", "Nitrogen", "Helium", "Hydrogen"], c: 2 },
+{ q: "Which metal is used in 'Dry Cells'?", a: ["Zinc", "Copper", "Iron", "Lead"], c: 0 },
+{ q: "Which organelle is responsible for protein synthesis?", a: ["Mitochondria", "Ribosome", "Golgi Body", "Lysosome"], c: 1 },
+{ q: "Which is the densest naturally occurring element?", a: ["Osmium", "Iridium", "Platinum", "Gold"], c: 0 },
+{ q: "Which gas was found in the 'Hindenburg' airship?", a: ["Helium", "Hydrogen", "Argon", "Nitrogen"], c: 1 },
+{ q: "Which acid is found in 'Grapes'?", a: ["Lactic", "Tartaric", "Citric", "Acetic"], c: 1 },
+{ q: "Which instrument is used to measure the intensity of solar radiation?", a: ["Pyrheliometer", "Photometer", "Barometer", "Thermometer"], c: 0 },
+{ q: "Which vitamin is also known as 'Sunshine Vitamin'?", a: ["Vitamin A", "Vitamin B", "Vitamin C", "Vitamin D"], c: 3 },
+{ q: "Which metal is found in 'Vitamin B12'?", a: ["Iron", "Magnesium", "Cobalt", "Zinc"], c: 2 },
+{ q: "Which process involves the conversion of liquid into gas below its boiling point?", a: ["Boiling", "Evaporation", "Sublimation", "Condensation"], c: 1 },
+{ q: "Which gas is used for the artificial ripening of green fruits?", a: ["Ethylene", "Ethane", "Carbon Dioxide", "Acetylene"], c: 3 },
+{ q: "Which is the only non-metal that is liquid at room temperature?", a: ["Mercury", "Bromine", "Chlorine", "Iodine"], c: 1 },
+{ q: "Which acid is present in 'Honey Bee' sting?", a: ["Citric", "Methanoic", "Acetic", "Sulfuric"], c: 1 },
+{ q: "Which part of the plant takes in Carbon Dioxide from the air?", a: ["Root", "Stem", "Stomata", "Flower"], c: 2 },
+{ q: "Which is the largest part of the human brain?", a: ["Cerebellum", "Medulla", "Cerebrum", "Thalamus"], c: 2 },
+{ q: "Which metal is used in the manufacture of 'Stainless Steel'?", a: ["Iron and Copper", "Iron and Chromium", "Iron and Aluminum", "Copper and Zinc"], c: 1 },
+{ q: "Which gas is used in 'Neon Lamps'?", a: ["Helium", "Neon", "Argon", "Krypton"], c: 1 },
+{ q: "Which instrument is used to measure blood pressure?", a: ["Thermometer", "Sphygmomanometer", "Barometer", "Stethoscope"], c: 1 },
+{ q: "Which acid is found in 'Spinach'?", a: ["Citric", "Lactic", "Oxalic", "Malic"], c: 2 },
+{ q: "Which process is used to separate cream from milk?", a: ["Filtration", "Distillation", "Centrifugation", "Evaporation"], c: 2 },
+{ q: "Which gas is known as 'Dry Ice' in solid form?", a: ["Oxygen", "Carbon Dioxide", "Nitrogen", "Hydrogen"], c: 1 },
+{ q: "Which element is used in 'Nuclear Reactors' as fuel?", a: ["Uranium", "Radium", "Iron", "Gold"], c: 0 },
+{ q: "Which is the main source of 'Vitamin C'?", a: ["Milk", "Citrus Fruits", "Egg", "Rice"], c: 1 },
+{ q: "Which metal is the best conductor of electricity?", a: ["Gold", "Silver", "Copper", "Aluminum"], c: 1 },
+{ q: "Which device is used to measure heartbeats?", a: ["Thermometer", "Barometer", "Stethoscope", "Ammeter"], c: 2 },
+{ q: "Which gas is used for 'Aesthetic' purposes in surgery?", a: ["Nitrous Oxide", "Chloroform", "Both A and B", "Oxygen"], c: 2 },
+{ q: "Which acid is found in 'Tea'?", a: ["Tannic Acid", "Malic Acid", "Citric Acid", "Lactic Acid"], c: 0 },
+{ q: "Which instrument measures the depth of the sea?", a: ["Fathometer", "Hydrometer", "Odometer", "Altimeter"], c: 0 },
+{ q: "Which is the brightest planet in the solar system?", a: ["Mercury", "Mars", "Venus", "Jupiter"], c: 2 },
+{ q: "Which gas is used to preserve 'Fruit Juices'?", a: ["Oxygen", "Carbon Dioxide", "Nitrogen", "Hydrogen"], c: 1 },
+{ q: "Which part of the flower develops into a fruit?", a: ["Stigma", "Style", "Ovary", "Petal"], c: 2 },
+{ q: "Which metal is known as 'Quick Silver'?", a: ["Silver", "Mercury", "Sodium", "Zinc"], c: 1 },
+{ q: "Which acid is found in 'Ants'?", a: ["Formic Acid", "Citric Acid", "Acetic Acid", "Lactic Acid"], c: 0 },
+{ q: "Which instrument measures the strength of an electric current?", a: ["Ammeter", "Voltmeter", "Ohmeter", "Galvanometer"], c: 0 },
+{ q: "Which is the most ductile metal?", a: ["Silver", "Copper", "Gold", "Aluminum"], c: 2 },
+{ q: "Which gas is used by deep-sea divers for breathing?", a: ["Oxygen and Nitrogen", "Oxygen and Helium", "Oxygen and Argon", "Oxygen and Hydrogen"], c: 1 },
+{ q: "Which hormone is known as the 'Emergency Hormone'?", a: ["Insulin", "Adrenaline", "Thyroxine", "Oxytocin"], c: 1 },
+{ q: "Which is the main constituent of 'Natural Gas'?", a: ["Ethane", "Methane", "Propane", "Butane"], c: 1 },
+{ q: "Which acid is found in 'Tomato'?", a: ["Oxalic Acid", "Citric Acid", "Acetic Acid", "Both A and B"], c: 3 },
+{ q: "Which instrument is used to measure 'Altitude' in an aircraft?", a: ["Barometer", "Anemometer", "Altimeter", "Tachometer"], c: 2 },
+{ q: "Which element is present in 'Haemoglobin'?", a: ["Iron", "Copper", "Magnesium", "Manganese"], c: 0 },
+{ q: "Which gas is known as the 'King of Gases'?", a: ["Hydrogen", "Oxygen", "Nitrogen", "Helium"], c: 0 },
+{ q: "Which is the longest cell in the human body?", a: ["Muscle Cell", "Nerve Cell", "Blood Cell", "Bone Cell"], c: 1 },
+{ q: "Which metal is used in 'Mobile Phone' screens (Touch screen)?", a: ["Indium Tin Oxide", "Aluminum Oxide", "Silicon Dioxide", "Zinc Oxide"], c: 0 },
+{ q: "Which vitamin is also known as 'Tocopherol'?", a: ["Vitamin A", "Vitamin E", "Vitamin K", "Vitamin D"], c: 1 },
+{ q: "Which instrument is used for detecting 'Lies'?", a: ["Polygraph", "Photometer", "Seismograph", "Radiometer"], c: 0 },
+{ q: "Which gas is used in the 'Haber Process'?", a: ["Nitrogen", "Oxygen", "Chlorine", "Helium"], c: 0 },
+{ q: "Which acid is found in 'Olive Oil'?", a: ["Oleic Acid", "Stearic Acid", "Palmitic Acid", "Acetic Acid"], c: 0 },
+{ q: "Which is the only planet that rotates from East to West?", a: ["Mars", "Venus", "Jupiter", "Saturn"], c: 1 },
+{ q: "Which part of the human eye is sensitive to colors?", a: ["Rods", "Cones", "Iris", "Pupil"], c: 1 },
+{ q: "Which chemical is used as 'Rat Poison'?", a: ["Zinc Phosphide", "Calcium Carbonate", "Sodium Chloride", "Potassium Permanganate"], c: 0 }
+
+];
+
+
+    let currentIdx = 0;
+    let shuffledData = [];
+    let stats = { correct: 0, wrong: 0 };
+
+    function shuffle(array) {
+        for (let i = array.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [array[i], array[j]] = [array[j], array[i]];
+        }
+        return array;
+    }
+
+    function init() {
+        if (questions.length === 0) {
+            alert('No questions available. Please add questions to start the exam.');
+            return;
+        }
+
+        stats = { correct: 0, wrong: 0 };
+        currentIdx = 0;
+        document.getElementById('exam-main').style.display = 'flex';
+        document.getElementById('result-screen').style.display = 'none';
+
+        shuffledData = shuffle([...questions]);
+
+        const container = document.getElementById('questions-container');
+        const palette = document.getElementById('palette');
+        container.innerHTML = "";
+        palette.innerHTML = "";
+
+        shuffledData.forEach((item, i) => {
+            const correctVal = item.a[item.c]; // Fetch correct answer text
+            const shuffledOptions = shuffle([...item.a]);
+
+            const block = document.createElement('div');
+            block.className = `question-block ${i === 0 ? 'active' : ''}`;
+            block.id = `q-block-${i}`;
+            block.innerHTML = `<h3>Question ${i + 1}</h3><p>${item.q}</p>`;
+
+            const optionsWrapper = document.createElement('div');
+            shuffledOptions.forEach((opt) => {
+                const btn = document.createElement('div');
+                btn.className = 'option';
+                btn.innerText = opt;
+                btn.setAttribute('aria-label', `Option: ${opt}`);
+                btn.onclick = () => handleAnswer(i, opt, correctVal, btn, optionsWrapper);
+                optionsWrapper.appendChild(btn);
+            });
+            block.appendChild(optionsWrapper);
+
+            const feedback = document.createElement('div');
+            feedback.className = 'feedback-msg';
+            feedback.id = `feedback-${i}`;
+            block.appendChild(feedback);
+
+            container.appendChild(block);
+
+            const dot = document.createElement('div');
+            dot.className = 'q-circle';
+            dot.id = `palette-${i}`;
+            dot.innerText = i + 1;
+            dot.setAttribute('aria-label', `Question ${i + 1}`);
+            dot.onclick = () => jumpTo(i);
+            palette.appendChild(dot);
+        });
+    }
+
+    function handleAnswer(qIdx, selected, correct, btn, wrapper) {
+        const feedback = document.getElementById(`feedback-${qIdx}`);
+        const allOptions = wrapper.querySelectorAll('.option');
+        allOptions.forEach(opt => opt.classList.add('disabled'));
+
+        if (selected === correct) {
+            btn.classList.add('correct');
+            stats.correct++;
+            feedback.innerHTML = `<span style="color:var(--success)">✔ Correct!</span>`;
+        } else {
+            btn.classList.add('wrong');
+            stats.wrong++;
+            feedback.innerHTML = `<span style="color:var(--error)">✘ Incorrect. The correct answer is: ${correct}</span>`;
+            allOptions.forEach(opt => {
+                if (opt.innerText === correct) opt.classList.add('correct');
+            });
+        }
+        feedback.style.display = 'block';
+        document.getElementById(`palette-${qIdx}`).classList.add('answered');
+    }
+
+    function finishExam() {
+        document.getElementById('exam-main').style.display = 'none';
+        const resultScreen = document.getElementById('result-screen');
+        resultScreen.style.display = 'block';
+
+        const total = shuffledData.length;
+        const attempted = stats.correct + stats.wrong;
+        const skipped = total - attempted;
+
+        resultScreen.innerHTML = `
+            <h1 style="color:var(--primary)">Exam Summary</h1>
+            <div style="text-align:left; background:#f1f3f4; padding:20px; border-radius:8px; margin:20px 0; font-size:1.1rem;">
+                <p>Total Questions: <b>${total}</b></p>
+                <p style="color:var(--success)">Total Correct: <b>${stats.correct}</b></p>
+                <p style="color:var(--error)">Total Wrong: <b>${stats.wrong}</b></p>
+                <p style="color:var(--gray)">Skipped: <b>${skipped}</b></p>
+                <hr>
+                <h2 style="text-align:center">Score: ${((stats.correct / total) * 100).toFixed(2)}%</h2>
+            </div>
+            <button class="btn-ui" style="background:var(--primary); padding:15px 40px; font-size:1rem;" onclick="init()">RESTART EXAM (RESHUFFLE)</button>
+        `;
+    }
+
+    function jumpTo(i) {
+        document.querySelector('.question-block.active').classList.remove('active');
+        document.getElementById(`q-block-${i}`).classList.add('active');
+        currentIdx = i;
+    }
+
+    function changeQuestion(dir) {
+        let newIdx = currentIdx + dir;
+        if (newIdx >= 0 && newIdx < shuffledData.length) jumpTo(newIdx);
+    }
+
+    window.onload = init;
+</script>
+
+</body>
+</html>
